@@ -1,6 +1,6 @@
 # Addons, `.qnt` files and stores
 
-An addon comes as one file that ends in `.qnt`. There are two ways to install one, both in the **Store** of Quint:
+An addon comes as one file that ends in `.qnt`. Quint itself brings none. There are two ways to install one, both in the **Store** of Quint:
 
 - **From a store on the internet.** Quint's own is [quint-addons](https://github.com/HyenaTube/quint-addons). Other
   people's can be added in the **Settings** of Quint.
@@ -26,6 +26,20 @@ packed, not that it is harmless. Only install addons of people you trust.
 
 A `.qnt` file is an ordinary zip file, so any zip program can make one too. The id has small letters, digits, `.` and
 `-`, and stays the same forever. For an update raise `version`; numbers count as numbers, so 1.10 comes after 1.9.
+
+## Settings of an addon
+
+An addon describes its settings with `PUT /v1/settings`, and Quint shows them on the addon's page: `text`, `password`,
+`toggle`, `choice`, `button` and `info`. If that is not enough, an addon can show a web page of its own there:
+
+```json
+{ "key": "page", "type": "page", "label": "My page", "value": "http://127.0.0.1:8766/" }
+```
+
+- The addon serves the page itself, and only `http://127.0.0.1:PORT/` is allowed. Answer nobody but the console there.
+- To get the height it needs, the page calls `parent.postMessage({ height: 900 }, '*')`.
+- Quint up to 0.5.1 does not know `page` and answers 422 to the whole form. Send ordinary fields then, as
+  `addons/pip/pip.cpp` does.
 
 ## Make a store
 

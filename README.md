@@ -16,16 +16,24 @@ The store of **Quint**, which adds music sources to the music card of a jailbrok
 
 ## Install
 
-Open the Quint tile on the PS5, go to **Store** and press **Install**. Or put a `.qnt` file on a USB drive, not into a folder, plug it in and press **Look now** in the Store.
+You need Quint on the PS5. Open the Quint tile on the PS5, go to **Store** and press **Install**. Or put a `.qnt` file on a USB drive, not into a folder, plug it in and press **Look now** in the Store.
 
 - Tested on one PS5 with firmware 13.60. Not everything has been tried with a real account or device yet: playing with Spotify Premium, AirPlay from an iPhone, Network Music on the console, and dragging the Picture-in-Picture window with a controller.
 - The Spotify and YT Music addons are not official apps and may break the services' terms. An account could be blocked; a second one is safer.
-- Picture-in-Picture shows video over a game or app, not on the home screen. Cast and Picture-in-Picture show as one PS5 in DLNA apps, and each works alone. Dragging the window needs a Quint newer than 0.5.1; before that, its place and size are ordinary settings.
 - An addon is a program that can do everything on the console. Only install addons of people you trust.
+
+## First steps
+
+- **Spotify, YT Music:** open the addon in **My addons** and press **Log in with a code**. You enter the code on your phone or PC.
+- **Radio, Network Music:** find stations, or enter your server, in the addon's settings.
+- **Cast:** pick the PS5 in an app that casts to DLNA, or as an AirPlay speaker.
+- **GTA VI Radio:** start the game, play music from another addon and pick **Quint** on the radio wheel.
+- **Picture-in-Picture:** start a game, then cast a video from your phone. The window shows over a game or app, not on the home screen. DLNA is better than Google Cast if the app has both; YouTube, Chrome and protected (DRM) streams do not work. Move and resize the window in the addon's settings; dragging it there needs a Quint newer than 0.5.1.
+- **Cast and Picture-in-Picture together** show as one PS5 in DLNA apps: music goes to the music card, video to the window. Each also works alone.
 
 ## Make your own
 
-[docs/STORE.md](docs/STORE.md) explains `.qnt` files and how to run your own store. [api/openapi.json](api/openapi.json) is the API, and `addons/common/addon.hpp` does most of the work in C++; `addons/subsonic` is the simplest example.
+[docs/STORE.md](docs/STORE.md) explains `.qnt` files, settings and how to run your own store. [api/openapi.json](api/openapi.json) is the API, and `addons/common/addon.hpp` does most of the work in C++; `addons/subsonic` is the simplest example.
 
 ## Build
 
