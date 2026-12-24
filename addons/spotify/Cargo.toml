@@ -1,0 +1,40 @@
+[package]
+name = "quint-spotify"
+version = "1.0.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "quint_spotify"
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "addon-spotify"
+path = "src/main.rs"
+
+[dependencies]
+# The same set as librespot-ps5: TLS in Rust with built-in root certificates, and an mDNS responder.
+librespot = { version = "0.8.0", default-features = false, features = ["rustls-tls-webpki-roots", "with-libmdns"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "net", "macros"] }
+serde_json = "1"
+futures-util = "0.3"
+http = "1"
+bytes = "1"
+http-body-util = "0.1"
+log = "0.4"
+hex = "0.4"
+protobuf = "3"
+
+[workspace]
+
+# librespot with the changes of librespot-ps5 (see NOTICE): audio keys are asked for again, the saved
+# login is encrypted, and the queue is reported.
+[patch.crates-io]
+librespot-core = { path = "vendor/librespot-core" }
+librespot-connect = { path = "vendor/librespot-connect" }
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+strip = "debuginfo"

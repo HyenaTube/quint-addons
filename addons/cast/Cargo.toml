@@ -1,0 +1,26 @@
+[package]
+name = "quint-cast"
+version = "1.4.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "quint_cast"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+aes = "0.8"
+base64 = "0.22"
+opus-decoder = { path = "opus" }
+rsa = "0.9"
+sha1 = "0.10"
+symphonia = { version = "0.5", default-features = false, features = ["aac", "alac", "isomp4", "ogg", "vorbis"] }
+serde_json = "1"
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+strip = "debuginfo"

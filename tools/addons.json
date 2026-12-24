@@ -1,0 +1,32 @@
+{
+  "subsonic": {
+    "name": "Network Music",
+    "version": "1.1",
+    "description": "Your own music from a Subsonic server such as Navidrome. Open its settings to log in."
+  },
+  "cast": {
+    "name": "Cast",
+    "version": "1.9",
+    "description": "Use this PS5 as a speaker: AirPlay from an iPhone, iPad or Mac, or play from apps on Android and PC that can cast to DLNA. Opens the PS5 to your home network for that."
+  },
+  "spotify": {
+    "name": "Spotify",
+    "version": "1.2",
+    "description": "Your Spotify playlists, liked songs and queue, and the PS5 as a device in the Spotify app. Needs Premium. Open its settings to log in with a code. Not an official app."
+  },
+  "ytmusic": {
+    "name": "YT Music",
+    "version": "1.1",
+    "description": "YouTube Music: mixes right away, your liked music and playlists after logging in with a code in its settings. Not an official app: a second Google account is safer."
+  },
+  "radio": {
+    "name": "Radio",
+    "version": "1.1",
+    "description": "Thousands of radio stations from all over the world, by country and genre. No account. Find stations and keep favourites in its settings."
+  },
+  "gta6": {
+    "name": "GTA VI Radio",
+    "version": "1.4",
+    "description": "Quint as a station on the radio wheel of GTA VI, playing whatever your other addons play. While the game runs, music plays only there. For game version 01.002.001. Changes the running game, not its files."
+  }
+}

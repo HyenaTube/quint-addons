@@ -1,0 +1,20 @@
+Quint addons
+License: GPL-3.0-or-later (see LICENSE)
+
+Code copied or adapted from other projects is listed here.
+
+| File in this repo | Origin file | Origin repo | Commit | License |
+|---|---|---|---|---|
+| addons/rust/standins.c, compat_socket.c, patch-rust-src.sh, x86_64-ps5-freebsd.json, build.sh (steps) | connectd/, toolchain/, build scripts | github.com/stupiditytries/librespot-ps5 | 480e140 | GPL-3.0-or-later |
+| addons/spotify/vendor/ | vendor/librespot-core, vendor/librespot-connect (librespot with changes for the PS5) | github.com/librespot-org/librespot, changed in github.com/stupiditytries/librespot-ps5; here also: session.rs no longer ends the program for a free account | 480e140 | MIT |
+| addons/spotify/src, console.c (login, order of steps, device secret), Cargo.lock | connect/, connectd/ | github.com/stupiditytries/librespot-ps5 | 480e140 | GPL-3.0-or-later |
+| addons/cast/src (AirPlay: order of requests, announcement, packets), airport.pem (the AirPort Express key) | rtsp.c, rtp.c, dacp.c, mdns.h, common.c | github.com/mikebrady/shairport-sync (James Laird, Mike Brady and others) | master, 2026-12-24 | MIT |
+| addons/gta6/radio305/ (the station in the game, its sound and picture; sink/ and platform/ changed) | src/ | github.com/ZackBeal/radio305-ps5 | 10cadbf | GPL-3.0-or-later |
+| core/third_party/dr_mp3.h | third_party/dr_mp3.h | github.com/mackron/dr_libs, through radio305-ps5 | v0.7.5 | public domain or MIT-0 |
+| addons/gta6/radio305/third_party/stb_image.h | third_party/stb_image.h | github.com/nothings/stb, through radio305-ps5 | as there | public domain or MIT |
+| addons/cast/opus/ (Opus decoder; changed, see its README.md) | crates.io opus-decoder | github.com/TadeuszWolfGang/Rusopus, a port of libopus (LICENSE.libopus) | 0.1.1 | MIT or Apache-2.0, libopus: BSD-3-Clause |
+
+The MIT license text of librespot is in addons/spotify/vendor, that of Shairport Sync in addons/cast/LICENSE.shairport-sync.
+
+The Spotify, YT Music, Radio, Cast and GTA VI Radio addons and the online store contain Rust packages from crates.io; addons/rust/CRATES.txt names each with its license
+and source. Quint is not made by or connected to Spotify, Google, Apple or Rockstar Games.

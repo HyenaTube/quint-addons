@@ -1,0 +1,26 @@
+[package]
+name = "quint-ytmusic"
+version = "1.0.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "quint_ytmusic"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# HTTPS with built-in root certificates. Of the libraries rustls can use, ring compiles for the console.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# YouTube's sound is AAC in MP4.
+symphonia = { version = "0.5", default-features = false, features = ["aac", "isomp4"] }
+chacha20poly1305 = "0.10"
+serde_json = "1"
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+strip = "debuginfo"

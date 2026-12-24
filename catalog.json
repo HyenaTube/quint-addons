@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "addons": [
+    {
+      "id": "cast",
+      "name": "Cast",
+      "version": "1.9",
+      "description": "Use this PS5 as a speaker: AirPlay from an iPhone, iPad or Mac, or play from apps on Android and PC that can cast to DLNA. Opens the PS5 to your home network for that.",
+      "author": "Quint",
+      "url": "https://github.com/HyenaTube/quint-addons/releases/download/cast-1.9/cast.qnt",
+      "sha256": "639807d06062f1d2d345a6fe7ae38d995f72245e783eb2a3d33d3fcc68448d75",
+      "size": 1900907,
+      "icon": {
+        "url": "icons/cast.png",
+        "sha256": "43b2aff5b9bf3b1d27941da8052f06a11488368503390cf350066b11c349392e",
+        "size": 13421
+      }
+    },
+    {
+      "id": "gta6",
+      "name": "GTA VI Radio",
+      "version": "1.4",
+      "description": "Quint as a station on the radio wheel of GTA VI, playing whatever your other addons play. While the game runs, music plays only there. For game version 01.002.001. Changes the running game, not its files.",
+      "author": "Quint",
+      "url": "https://github.com/HyenaTube/quint-addons/releases/download/gta6-1.4/gta6.qnt",
+      "sha256": "f8c5e69bec01aa16cdecd58a4c2c0910ad6f8f17089904eec80caed2d99f18a6",
+      "size": 2028831,
+      "icon": {
+        "url": "icons/gta6.png",
+        "sha256": "9f2e13343e97423e524df56141695e11e687ce5a66d442669833643cf89d5e0c",
+        "size": 17109
+      }
+    },
+    {
+      "id": "radio",
+      "name": "Radio",
+      "version": "1.1",
+      "description": "Thousands of radio stations from all over the world, by country and genre. No account. Find stations and keep favourites in its settings.",
+      "author": "Quint",
+      "url": "https://github.com/HyenaTube/quint-addons/releases/download/radio-1.1/radio.qnt",
+      "sha256": "ce3675d435abd087c5a7c24266a8417bc0280b4b6e470f973cbe6e54f8fb018d",
+      "size": 2440902,
+      "icon": {
+        "url": "icons/radio.png",
+        "sha256": "15b586714fb0359b6920d14d8ef40884c2837845a90e40bdaa6357bfd559eca1",
+        "size": 11346
+      }
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "version": "1.2",
+      "description": "Your Spotify playlists, liked songs and queue, and the PS5 as a device in the Spotify app. Needs Premium. Open its settings to log in with a code. Not an official app.",
+      "author": "Quint",
+      "url": "https://github.com/HyenaTube/quint-addons/releases/download/spotify-1.2/spotify.qnt",
+      "sha256": "42454a7f32abbd908778965e1114e0e9c487b8ffd0ec0b576c35e6600de14c10",
+      "size": 7502070,
+      "icon": {
+        "url": "icons/spotify.png",
+        "sha256": "0caab3da6b512cb21c64c389576ae02e734842f257415517e39446646110b2dd",
+        "size": 15032
+      }
+    },
+    {
+      "id": "subsonic",
+      "name": "Network Music",
+      "version": "1.1",
+      "description": "Your own music from a Subsonic server such as Navidrome. Open its settings to log in.",
+      "author": "Quint",
+      "url": "https://github.com/HyenaTube/quint-addons/releases/download/subsonic-1.1/subsonic.qnt",
+      "sha256": "a41083fbfec3bf513398221ba77ce65bf56126d391c5d077a878f84bed249f0e",
+      "size": 372710,
+      "icon": {
+        "url": "icons/subsonic.png",
+        "sha256": "28f43cdcab00d6b04f7542c50e462e38915c5ecd036cdbf892fd2589b574caf4",
+        "size": 8510
+      }
+    },
+    {
+      "id": "ytmusic",
+      "name": "YT Music",
+      "version": "1.1",
+      "description": "YouTube Music: mixes right away, your liked music and playlists after logging in with a code in its settings. Not an official app: a second Google account is safer.",
+      "author": "Quint",
+      "url": "https://github.com/HyenaTube/quint-addons/releases/download/ytmusic-1.1/ytmusic.qnt",
+      "sha256": "1e265cd594004ab6512c40be9be2f251071697232ffb08dc9908659c978dbe69",
+      "size": 2406473,
+      "icon": {
+        "url": "icons/ytmusic.png",
+        "sha256": "d777430f0b3d3547f71f2b0f14281534fa5a4df9f53ecb5fe396f8c678283c54",
+        "size": 16797
+      }
+    }
+  ]
+}

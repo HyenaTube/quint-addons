@@ -1,0 +1,22 @@
+[package]
+name = "quint-gta6"
+version = "1.0.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "quint_gta6"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# HTTPS for album covers, as in the online store.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+strip = "debuginfo"

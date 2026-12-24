@@ -1,0 +1,11 @@
+[package]
+name = "opus-decoder"
+version = "0.1.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/TadeuszWolfGang/Rusopus"
+publish = false
+description = "Opus decoder 0.1.1 without its debugging leftovers (see README.md)"
+
+[dependencies]
+thiserror = "2.0.18"

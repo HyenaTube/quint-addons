@@ -1,0 +1,3437 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Quint addon API",
+    "version": "0.1.0",
+    "license": {
+      "name": "GPL-3.0-or-later",
+      "identifier": "GPL-3.0-or-later"
+    },
+    "description": "Lets music addons drive the PS5 music card. Phase 1: runs on a PC only.\n\nThe core listens on 127.0.0.1 and writes `keys.json` (url, adminKey, cardKey) to its data directory at each start. An addon registers with the admin key and gets its own token. One addon is active at a time; only that one may write state and audio. Unknown members in a request are an error. Optional members may be null.\n\nCard buttons become commands. The core forwards a command to the active addon, which acts, sends the new state, and answers with a result. The core never changes state on its own because of a command."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:38600"
+    }
+  ],
+  "security": [
+    {
+      "token": []
+    }
+  ],
+  "paths": {
+    "/v1/status": {
+      "get": {
+        "summary": "Core version",
+        "operationId": "getStatus",
+        "x-roles": [
+          "admin",
+          "card",
+          "addon"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/state": {
+      "get": {
+        "summary": "Everything except list contents",
+        "operationId": "getState",
+        "x-roles": [
+          "admin",
+          "card",
+          "addon"
+        ],
+        "description": "`seq` is the event position this state belongs to: pass it as `since` when you start listening, or after a `reset`. When you read the state again for any other reason keep your own position, or you skip events you have not read yet, such as a `commandResult`.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/State"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/addons": {
+      "get": {
+        "summary": "Registered addons",
+        "operationId": "listAddons",
+        "x-roles": [
+          "admin",
+          "card"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "addons"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "addons": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Addon"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Register an addon",
+        "operationId": "registerAddon",
+        "x-roles": [
+          "admin"
+        ],
+        "description": "Registering an id again replaces it: the old token stops working and its state is cleared.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Manifest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "token",
+                    "addon"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "description": "Bearer token for this addon until the core restarts."
+                    },
+                    "addon": {
+                      "$ref": "#/components/schemas/Addon"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/addons/{addonId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/addonId"
+        }
+      ],
+      "delete": {
+        "summary": "Remove an addon",
+        "operationId": "removeAddon",
+        "x-roles": [
+          "admin",
+          "addon"
+        ],
+        "description": "An addon may only remove itself.",
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/addons/{addonId}/activate": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/addonId"
+        }
+      ],
+      "post": {
+        "summary": "Make this the active addon",
+        "operationId": "activateAddon",
+        "x-roles": [
+          "admin",
+          "card",
+          "addon"
+        ],
+        "description": "The previous addon gets a `stop` command, and what is playing, the queue and the audio source are cleared; playlists stay. An addon may only activate itself. Does nothing when already active.",
+        "responses": {
+          "200": {
+            "description": "Active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Addon"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/addons/{addonId}/playlists": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/addonId"
+        }
+      ],
+      "get": {
+        "summary": "Playlists of any addon",
+        "operationId": "getAddonPlaylists",
+        "x-roles": [
+          "admin",
+          "card"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/addons/{addonId}/playlists/{playlistId}/items": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/addonId"
+        },
+        {
+          "$ref": "#/components/parameters/playlistId"
+        }
+      ],
+      "get": {
+        "summary": "Contents of one playlist of any addon",
+        "operationId": "getAddonPlaylistItems",
+        "x-roles": [
+          "admin",
+          "card"
+        ],
+        "description": "409 `not_loaded`: send `loadPlaylist` with `addonId`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/now-playing": {
+      "put": {
+        "summary": "Replace what is playing",
+        "operationId": "putNowPlaying",
+        "x-roles": [
+          "addon"
+        ],
+        "description": "Send on every change and after a seek. While `state` is `playing` the core advances the position itself.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NowPlayingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/queue": {
+      "get": {
+        "summary": "Queue contents",
+        "operationId": "getQueue",
+        "x-roles": [
+          "admin",
+          "card",
+          "addon"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace the queue",
+        "operationId": "putQueue",
+        "x-roles": [
+          "addon"
+        ],
+        "x-capability": "queue.read",
+        "description": "In the order it plays: the menus show what follows currentIndex as \"Next up\". Item ids must be unique within the queue, so a song queued twice needs two ids. A press on an entry comes back as playItem with its id and without playlistId.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "items",
+                  "currentIndex"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "$ref": "#/components/schemas/ItemInput"
+                    }
+                  },
+                  "currentIndex": {
+                    "type": "integer",
+                    "minimum": -1,
+                    "description": "-1 when nothing is current."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/playlists": {
+      "get": {
+        "summary": "Playlists of the active addon, or an addon's own",
+        "operationId": "getPlaylists",
+        "x-roles": [
+          "admin",
+          "card",
+          "addon"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace the list of playlists",
+        "operationId": "putPlaylists",
+        "x-roles": [
+          "addon"
+        ],
+        "x-capability": "playlists.read",
+        "description": "Allowed while another addon is active: playlists belong to the addon and stay when it is not. Items already sent for a playlist that stays in the list are kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "playlists"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "playlists": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "$ref": "#/components/schemas/PlaylistInput"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/playlists/{playlistId}/items": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/playlistId"
+        }
+      ],
+      "get": {
+        "summary": "Contents of one playlist",
+        "operationId": "getPlaylistItems",
+        "x-roles": [
+          "admin",
+          "card",
+          "addon"
+        ],
+        "description": "409 `not_loaded` until the addon has sent the items: send a `loadPlaylist` command and wait for `playlists` to change.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace the contents of one playlist",
+        "operationId": "putPlaylistItems",
+        "x-roles": [
+          "addon"
+        ],
+        "x-capability": "playlists.read",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "items"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 5000,
+                    "items": {
+                      "$ref": "#/components/schemas/ItemInput"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/volume": {
+      "put": {
+        "summary": "Report the addon's volume",
+        "operationId": "putVolume",
+        "x-roles": [
+          "addon"
+        ],
+        "x-capability": "volume",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "$ref": "#/components/schemas/Volume"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/audio/source": {
+      "put": {
+        "summary": "Choose where audio comes from",
+        "operationId": "putAudioSource",
+        "x-roles": [
+          "addon"
+        ],
+        "description": "`url` needs capability `audio.url`, `pcm` needs `audio.pcm`. For pcm, then open the WebSocket `/v1/audio/pcm`. A url source starts paused, see `/v1/audio/playback`. On the PC a mock output accepts everything and plays nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "url"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "url"
+                      },
+                      "url": {
+                        "$ref": "#/components/schemas/Url"
+                      },
+                      "mimeType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 100
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "pcm"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Open"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Close the audio source",
+        "operationId": "deleteAudioSource",
+        "x-roles": [
+          "addon"
+        ],
+        "responses": {
+          "204": {
+            "description": "Closed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/audio/playback": {
+      "put": {
+        "summary": "Play, pause or jump in the url source",
+        "operationId": "putAudioPlayback",
+        "x-roles": [
+          "addon"
+        ],
+        "description": "Accepted means asked for, not done. What the output really does is in `audio` of `/v1/state`, and a `stateChanged` event with part `audio` tells when its `state` changes. Playing on after `ended` starts again from 0.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "playing"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "playing": {
+                    "type": "boolean"
+                  },
+                  "positionMs": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Asked for"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/audio/volume": {
+      "put": {
+        "summary": "Set or report the volume of the console's music",
+        "operationId": "putAudioVolume",
+        "x-roles": [
+          "card",
+          "addon"
+        ],
+        "description": "From the active addon it is a request: `volumeRequest` in `audio` of `/v1/state` goes up, and the music card sets the volume. From the card it is a report of what the console's player has. 0 and 100 are the ends of the card's own slider.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "$ref": "#/components/schemas/Volume"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/output": {
+      "put": {
+        "summary": "Become the output, or stop being it",
+        "operationId": "putOutput",
+        "x-roles": [
+          "addon"
+        ],
+        "x-capability": "audio.output",
+        "description": "The sound of the active addon then goes to this addon instead of the console's player, from where it is: `output` events tell it what to play. It has to send this or its status at least every 8 seconds, or the console plays again. Refused with 409 while the addon is turned off, or while another one is the output.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "active"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "enabled",
+                    "active"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "false: the user turned this addon off"
+                    },
+                    "active": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/output/status": {
+      "put": {
+        "summary": "Tell what came of the sound",
+        "operationId": "putOutputStatus",
+        "x-roles": [
+          "addon"
+        ],
+        "x-capability": "audio.output",
+        "description": "About twice a second. `source` and `jump` are those of the last `output` event; what is said about older ones is ignored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "source",
+                  "jump",
+                  "state",
+                  "positionMs"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "jump": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "state": {
+                    "enum": [
+                      "loading",
+                      "playing",
+                      "paused",
+                      "ended",
+                      "failed"
+                    ]
+                  },
+                  "positionMs": {
+                    "$ref": "#/components/schemas/Milliseconds"
+                  },
+                  "durationMs": {
+                    "$ref": "#/components/schemas/Milliseconds"
+                  },
+                  "error": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Taken"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/commands": {
+      "post": {
+        "summary": "Ask the active addon to do something",
+        "operationId": "postCommand",
+        "x-roles": [
+          "admin",
+          "card"
+        ],
+        "description": "Accepted means forwarded, not done. The outcome arrives as a `commandResult` event, with `ok: false` and `timeout` after 10 seconds without an answer.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Forwarded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/commands/{commandId}/result": {
+      "parameters": [
+        {
+          "name": "commandId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Answer a command",
+        "operationId": "postCommandResult",
+        "x-roles": [
+          "addon"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ok"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Passed on"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/events/poll": {
+      "get": {
+        "summary": "Wait for events (long poll)",
+        "operationId": "pollEvents",
+        "x-roles": [
+          "admin",
+          "card",
+          "addon"
+        ],
+        "description": "Same events as the WebSocket, for clients without one. Answers at once when events are waiting. Pass the returned `lastSeq` as the next `since`. `reset: true` means events were missed: read the state again.",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "description": "Default: now.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "timeoutMs",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30000,
+              "default": 25000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "reset",
+                    "lastSeq",
+                    "events"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "reset": {
+                      "type": "boolean"
+                    },
+                    "lastSeq": {
+                      "type": "integer"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Event"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "summary": "Event stream (WebSocket)",
+        "operationId": "openEvents",
+        "x-roles": [
+          "admin",
+          "card",
+          "addon"
+        ],
+        "x-websocket": true,
+        "description": "Upgrade with the Authorization header. The core sends one JSON Event per text message; clients send nothing. A `reset` event means events were missed. Close codes: 4001 token no longer valid, 1003 client sent data.",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "description": "Default: now.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "WebSocket open"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/audio/pcm": {
+      "get": {
+        "summary": "PCM input (WebSocket)",
+        "operationId": "openPcm",
+        "x-roles": [
+          "addon"
+        ],
+        "x-capability": "audio.pcm",
+        "x-websocket": true,
+        "description": "Upgrade after choosing a `pcm` source. Send binary messages of signed 16-bit little-endian stereo at 48000 Hz, at most 256 KiB each and a multiple of 4 bytes. Close codes: 4001 token no longer valid, 4002 source closed or another addon took over, 1003 wrong data, 1009 message too large.",
+        "responses": {
+          "101": {
+            "description": "WebSocket open"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/addons/{addonId}/enabled": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/addonId"
+        }
+      ],
+      "put": {
+        "summary": "Turn an addon on or off",
+        "operationId": "enableAddon",
+        "x-roles": [
+          "admin"
+        ],
+        "description": "The choice is kept over restarts. The addon in use is stopped first. Turning an installed addon on starts it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/addons/{addonId}/settings": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/addonId"
+        }
+      ],
+      "get": {
+        "summary": "The settings an addon offers",
+        "operationId": "getSettings",
+        "x-roles": [
+          "admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "The form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "fields"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "$ref": "#/components/schemas/SettingField"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Change a setting or press a button",
+        "operationId": "postSetting",
+        "x-roles": [
+          "admin"
+        ],
+        "description": "Goes to the addon as a `setting` command; the core does not store the value. A `commandResult` event follows.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "boolean"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Forwarded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/settings": {
+      "put": {
+        "summary": "Describe the settings page of this addon",
+        "operationId": "putSettings",
+        "x-roles": [
+          "addon"
+        ],
+        "description": "Send it again whenever something changes. Never send a password.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fields"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "fields": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "$ref": "#/components/schemas/SettingField"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/packages": {
+      "get": {
+        "summary": "Addons in the store and installed ones",
+        "operationId": "listPackages",
+        "x-roles": [
+          "admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "The list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "packages"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "packages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Package"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/packages/{packageId}/install": {
+      "parameters": [
+        {
+          "name": "packageId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AddonId"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Install or update, and start",
+        "operationId": "installPackage",
+        "x-roles": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Installed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/packages/{packageId}": {
+      "parameters": [
+        {
+          "name": "packageId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AddonId"
+          }
+        }
+      ],
+      "delete": {
+        "summary": "Uninstall",
+        "operationId": "removePackage",
+        "x-roles": [
+          "admin"
+        ],
+        "description": "Deletes the folder of the addon with everything it saved there. The program ends by itself.",
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/online": {
+      "get": {
+        "summary": "What the online store offers",
+        "operationId": "getOnline",
+        "x-roles": [
+          "admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "As last read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "message",
+                    "read",
+                    "sources",
+                    "addons",
+                    "files",
+                    "quint"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "working"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What it does or what went wrong, for a person"
+                    },
+                    "read": {
+                      "type": "boolean",
+                      "description": "The catalogues were read since the start"
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Other people's catalogues"
+                    },
+                    "addons": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OnlineAddon"
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OnlineFile"
+                      }
+                    },
+                    "quint": {
+                      "type": "object",
+                      "required": [
+                        "version",
+                        "offered",
+                        "ready"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "offered": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The newest version on the internet, as last read"
+                        },
+                        "ready": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "A newer version that is downloaded"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/online/refresh": {
+      "post": {
+        "summary": "Read the catalogues again",
+        "operationId": "refreshOnline",
+        "x-roles": [
+          "admin"
+        ],
+        "description": "A program of its own does it and reports; stateChanged with \"addons\" tells about each report.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Started"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/online/sources": {
+      "put": {
+        "summary": "Set the addresses of other people's catalogues",
+        "operationId": "putOnlineSources",
+        "x-roles": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sources"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "sources": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "pattern": "^https://"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/online/{packageId}/install": {
+      "parameters": [
+        {
+          "name": "packageId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AddonId"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Download, check, and install or update",
+        "operationId": "installOnline",
+        "x-roles": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Started"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/online/report": {
+      "put": {
+        "summary": "Report of the program that reads catalogues and downloads",
+        "operationId": "putOnlineReport",
+        "x-roles": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "state",
+                  "message"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "idle",
+                      "working"
+                    ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "downloaded": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "Id of an addon that is now in the store folder; it gets installed"
+                  },
+                  "addons": {
+                    "type": "array",
+                    "maxItems": 2000,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "version",
+                        "source",
+                        "own"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "$ref": "#/components/schemas/AddonId"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "version": {
+                          "type": "string",
+                          "maxLength": 30
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "author": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "source": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "description": "The catalogue it comes from"
+                        },
+                        "own": {
+                          "type": "boolean",
+                          "description": "From Quint's own catalogue"
+                        }
+                      }
+                    }
+                  },
+                  "files": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "version",
+                        "path"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "$ref": "#/components/schemas/AddonId"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "version": {
+                          "type": "string",
+                          "maxLength": 30
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "author": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        }
+                      }
+                    }
+                  },
+                  "quint": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30,
+                    "description": "The newest version of Quint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Taken"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/online/file": {
+      "post": {
+        "summary": "Install an addon from a .qnt file",
+        "operationId": "installFile",
+        "x-roles": [
+          "admin"
+        ],
+        "description": "Only a path that is listed under files. The file stays where it is.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Started"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/preferences": {
+      "get": {
+        "summary": "Settings of Quint itself",
+        "operationId": "getPreferences",
+        "x-roles": [
+          "admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change some of them",
+        "description": "What is left out stays. Sound settings are heard after a moment, also in the song that plays.",
+        "operationId": "putPreferences",
+        "x-roles": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "deviceName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 60,
+                    "description": "What phones see. null: none, addons use their own"
+                  },
+                  "bands": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "integer",
+                      "minimum": -12,
+                      "maximum": 12
+                    },
+                    "description": "Equaliser: dB around 60, 230, 910, 3600 and 14000 Hz"
+                  },
+                  "mono": {
+                    "type": "boolean"
+                  },
+                  "boost": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9,
+                    "description": "Louder, in dB; a limiter keeps it from cracking"
+                  },
+                  "autoUpdate": {
+                    "type": "boolean",
+                    "description": "Update Quint and its own addons without asking"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/online/quint": {
+      "post": {
+        "summary": "Download the newer Quint",
+        "description": "It waits on the console and takes over at the next start.",
+        "operationId": "downloadQuint",
+        "x-roles": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Started; getOnline tells how it goes"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/online/restart": {
+      "post": {
+        "summary": "Start the newer Quint now",
+        "description": "Restarts the menus.",
+        "operationId": "restartQuint",
+        "x-roles": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "It takes over in a moment"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Admin key, card key or an addon token. `x-roles` on each operation says which may use it."
+      }
+    },
+    "parameters": {
+      "addonId": {
+        "name": "addonId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AddonId"
+        }
+      },
+      "playlistId": {
+        "name": "playlistId",
+        "in": "path",
+        "required": true,
+        "description": "Percent-encoded.",
+        "schema": {
+          "$ref": "#/components/schemas/ItemId"
+        }
+      },
+      "offset": {
+        "name": "offset",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 100
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Refused",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "AddonId": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$"
+      },
+      "ItemId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "description": "Chosen by the addon; the core does not interpret it."
+      },
+      "Url": {
+        "type": "string",
+        "pattern": "^https?://",
+        "maxLength": 2048
+      },
+      "Volume": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+      },
+      "Milliseconds": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 604800000
+      },
+      "Capability": {
+        "type": "string",
+        "enum": [
+          "transport",
+          "shuffle",
+          "repeat",
+          "volume",
+          "like",
+          "queue.read",
+          "queue.write",
+          "playlists.read",
+          "playlists.write",
+          "audio.url",
+          "audio.pcm",
+          "audio.output"
+        ],
+        "description": "read: the addon sends this list. write: the addon accepts commands that change it. transport also covers playItem. audio.output: the addon can be the place where the sound goes."
+      },
+      "Manifest": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AddonId"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          },
+          "cardProviderName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Name to show in the card. Default: name. Whether the console can show it is open (experiment E5)."
+          },
+          "capabilities": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            }
+          }
+        }
+      },
+      "Addon": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "cardProviderName",
+          "capabilities",
+          "active",
+          "reachable",
+          "enabled",
+          "hasSettings",
+          "hasIcon"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AddonId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "cardProviderName": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            }
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "reachable": {
+            "type": "boolean",
+            "description": "It has an event stream open or made a request in the last 30 seconds."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Off: not offered as a source and not to be activated."
+          },
+          "hasSettings": {
+            "type": "boolean"
+          },
+          "hasIcon": {
+            "type": "boolean",
+            "description": "GET /icons/{id}.png gives a picture, without a token."
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "apiVersion",
+          "audioSink",
+          "deviceName"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "apiVersion": {
+            "type": "integer"
+          },
+          "audioSink": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name a person gave this PS5; null: none yet. Changes with `preferences` in stateChanged."
+          }
+        }
+      },
+      "State": {
+        "type": "object",
+        "required": [
+          "revision",
+          "seq",
+          "activeAddon",
+          "nowPlaying",
+          "queue",
+          "playlists",
+          "volume",
+          "audio"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "activeAddon": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Addon"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nowPlaying": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NowPlaying"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queue": {
+            "type": "object",
+            "required": [
+              "total",
+              "currentIndex"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "currentIndex": {
+                "type": "integer"
+              }
+            }
+          },
+          "playlists": {
+            "type": "object",
+            "required": [
+              "total"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "type": "integer"
+              }
+            }
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Volume"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audio": {
+            "type": "object",
+            "required": [
+              "kind",
+              "framesReceived",
+              "volume",
+              "volumeRequest",
+              "output"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "none",
+                  "url",
+                  "pcm"
+                ]
+              },
+              "framesReceived": {
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "loading",
+                  "playing",
+                  "paused",
+                  "ended",
+                  "failed"
+                ],
+                "description": "For url sources: what the output really does."
+              },
+              "positionMs": {
+                "type": "integer"
+              },
+              "durationMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "volume": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Volume"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "volumeRequest": {
+                "type": "integer",
+                "description": "How often an addon asked for a volume."
+              },
+              "output": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The addon the sound goes to; null: the console's player."
+              }
+            }
+          }
+        }
+      },
+      "NowPlayingInput": {
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false,
+        "description": "`title` is required unless state is `stopped`.",
+        "properties": {
+          "state": {
+            "enum": [
+              "playing",
+              "paused",
+              "buffering",
+              "stopped"
+            ]
+          },
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "artists": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          "album": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "artUrl": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Url"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationMs": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Milliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "positionMs": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Milliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shuffle": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "repeat": {
+            "enum": [
+              "off",
+              "one",
+              "all",
+              null
+            ]
+          }
+        }
+      },
+      "NowPlaying": {
+        "type": "object",
+        "required": [
+          "state",
+          "artists",
+          "positionMs"
+        ],
+        "additionalProperties": false,
+        "description": "Members the addon did not send are absent.",
+        "properties": {
+          "state": {
+            "enum": [
+              "playing",
+              "paused",
+              "buffering",
+              "stopped"
+            ]
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "album": {
+            "type": "string"
+          },
+          "artUrl": {
+            "$ref": "#/components/schemas/Url"
+          },
+          "durationMs": {
+            "$ref": "#/components/schemas/Milliseconds"
+          },
+          "positionMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "At the time of the answer."
+          },
+          "shuffle": {
+            "type": "boolean"
+          },
+          "repeat": {
+            "enum": [
+              "off",
+              "one",
+              "all"
+            ]
+          }
+        }
+      },
+      "ItemInput": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ItemId"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "artists": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          "album": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "artUrl": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Url"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationMs": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Milliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "artists"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ItemId"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "album": {
+            "type": "string"
+          },
+          "artUrl": {
+            "$ref": "#/components/schemas/Url"
+          },
+          "durationMs": {
+            "$ref": "#/components/schemas/Milliseconds"
+          }
+        }
+      },
+      "ItemPage": {
+        "type": "object",
+        "required": [
+          "offset",
+          "total",
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          }
+        }
+      },
+      "QueuePage": {
+        "type": "object",
+        "required": [
+          "offset",
+          "total",
+          "items",
+          "currentIndex"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "currentIndex": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          }
+        }
+      },
+      "PlaylistInput": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ItemId"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          },
+          "artUrl": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Url"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "itemCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      },
+      "Playlist": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "loaded"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ItemId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "artUrl": {
+            "$ref": "#/components/schemas/Url"
+          },
+          "itemCount": {
+            "type": "integer"
+          },
+          "loaded": {
+            "type": "boolean",
+            "description": "The addon has sent the contents."
+          }
+        }
+      },
+      "PlaylistPage": {
+        "type": "object",
+        "required": [
+          "offset",
+          "total",
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Playlist"
+            }
+          }
+        }
+      },
+      "Command": {
+        "description": "The capability each one needs is in x-capability.",
+        "oneOf": [
+          {
+            "x-capability": "transport",
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "enum": [
+                  "play",
+                  "pause",
+                  "stop",
+                  "next",
+                  "previous"
+                ]
+              }
+            }
+          },
+          {
+            "x-capability": "shuffle",
+            "type": "object",
+            "required": [
+              "type",
+              "on"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "setShuffle"
+              },
+              "on": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "x-capability": "repeat",
+            "type": "object",
+            "required": [
+              "type",
+              "mode"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "setRepeat"
+              },
+              "mode": {
+                "enum": [
+                  "off",
+                  "one",
+                  "all"
+                ]
+              }
+            }
+          },
+          {
+            "x-capability": "transport",
+            "type": "object",
+            "required": [
+              "type",
+              "positionMs"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "seek"
+              },
+              "positionMs": {
+                "$ref": "#/components/schemas/Milliseconds"
+              }
+            }
+          },
+          {
+            "x-capability": "transport",
+            "type": "object",
+            "required": [
+              "type",
+              "itemId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "playItem"
+              },
+              "itemId": {
+                "$ref": "#/components/schemas/ItemId"
+              },
+              "playlistId": {
+                "$ref": "#/components/schemas/ItemId"
+              }
+            }
+          },
+          {
+            "x-capability": "volume",
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "setVolume"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Volume"
+              }
+            }
+          },
+          {
+            "x-capability": "like",
+            "type": "object",
+            "required": [
+              "type",
+              "itemId",
+              "on"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "like"
+              },
+              "itemId": {
+                "$ref": "#/components/schemas/ItemId"
+              },
+              "on": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "x-capability": "queue.write",
+            "type": "object",
+            "required": [
+              "type",
+              "itemId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "queueAdd"
+              },
+              "itemId": {
+                "$ref": "#/components/schemas/ItemId"
+              },
+              "playlistId": {
+                "$ref": "#/components/schemas/ItemId"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            }
+          },
+          {
+            "x-capability": "queue.write",
+            "type": "object",
+            "required": [
+              "type",
+              "itemId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "queueRemove"
+              },
+              "itemId": {
+                "$ref": "#/components/schemas/ItemId"
+              }
+            }
+          },
+          {
+            "x-capability": "queue.write",
+            "type": "object",
+            "required": [
+              "type",
+              "itemId",
+              "index"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "queueMove"
+              },
+              "itemId": {
+                "$ref": "#/components/schemas/ItemId"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            }
+          },
+          {
+            "x-capability": "playlists.read",
+            "type": "object",
+            "required": [
+              "type",
+              "playlistId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "loadPlaylist"
+              },
+              "playlistId": {
+                "$ref": "#/components/schemas/ItemId"
+              },
+              "addonId": {
+                "$ref": "#/components/schemas/AddonId"
+              }
+            }
+          },
+          {
+            "x-capability": "playlists.write",
+            "type": "object",
+            "required": [
+              "type",
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "playlistCreate"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            }
+          },
+          {
+            "x-capability": "playlists.write",
+            "type": "object",
+            "required": [
+              "type",
+              "playlistId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "playlistDelete"
+              },
+              "playlistId": {
+                "$ref": "#/components/schemas/ItemId"
+              }
+            }
+          },
+          {
+            "x-capability": "playlists.write",
+            "type": "object",
+            "required": [
+              "type",
+              "playlistId",
+              "itemId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "enum": [
+                  "playlistAdd",
+                  "playlistRemove"
+                ]
+              },
+              "playlistId": {
+                "$ref": "#/components/schemas/ItemId"
+              },
+              "itemId": {
+                "$ref": "#/components/schemas/ItemId"
+              }
+            }
+          },
+          {
+            "x-capability": "none",
+            "description": "Sent when the user changes a setting. Not accepted by POST /v1/commands. The message of the result is shown to the user.",
+            "type": "object",
+            "required": [
+              "type",
+              "key"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "setting"
+              },
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "boolean"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Event": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "seq",
+              "type",
+              "revision",
+              "changed"
+            ],
+            "additionalProperties": false,
+            "description": "Read the changed parts again.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "type": {
+                "const": "stateChanged"
+              },
+              "revision": {
+                "type": "integer"
+              },
+              "changed": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "addons",
+                    "nowPlaying",
+                    "queue",
+                    "playlists",
+                    "volume",
+                    "audio",
+                    "preferences"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "seq",
+              "type",
+              "addonId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "type": {
+                "const": "activeChanged"
+              },
+              "addonId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "seq",
+              "type",
+              "id",
+              "command"
+            ],
+            "additionalProperties": false,
+            "description": "Only to the addon that has to act.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "type": {
+                "const": "command"
+              },
+              "id": {
+                "type": "string"
+              },
+              "command": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "seq",
+              "type",
+              "id",
+              "ok",
+              "message"
+            ],
+            "additionalProperties": false,
+            "description": "Only to admin and card.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "type": {
+                "const": "commandResult"
+              },
+              "id": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "seq",
+              "type"
+            ],
+            "additionalProperties": false,
+            "description": "WebSocket only: events were missed, read the state again.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "type": {
+                "const": "reset"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "seq",
+              "type",
+              "source",
+              "open",
+              "url",
+              "mimeType",
+              "playing",
+              "jump",
+              "positionMs"
+            ],
+            "additionalProperties": false,
+            "description": "Only to the addon that is the output: what it has to do now. A new `source` or `jump` means: play this address from `positionMs`.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "type": {
+                "const": "output"
+              },
+              "source": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "open": {
+                "type": "boolean"
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "mimeType": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "playing": {
+                "type": "boolean"
+              },
+              "jump": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "positionMs": {
+                "$ref": "#/components/schemas/Milliseconds"
+              }
+            }
+          }
+        ]
+      },
+      "SettingField": {
+        "type": "object",
+        "required": [
+          "key",
+          "type",
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "`value`: text and choice a string, toggle a boolean, info the text shown. A password only says with true or false whether there is one.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "type": {
+            "enum": [
+              "text",
+              "password",
+              "toggle",
+              "choice",
+              "button",
+              "info"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "help": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "value": {
+            "type": [
+              "string",
+              "boolean"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Package": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "description",
+          "author",
+          "available",
+          "installedVersion",
+          "enabled",
+          "hasIcon"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AddonId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "In the store."
+          },
+          "installedVersion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null: not installed"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hasIcon": {
+            "type": "boolean",
+            "description": "GET /icons/{id}.png gives a picture, without a token."
+          }
+        }
+      },
+      "OnlineAddon": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "description",
+          "author",
+          "source",
+          "own",
+          "hasIcon"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AddonId"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "The catalogue it comes from"
+          },
+          "own": {
+            "type": "boolean",
+            "description": "From Quint's own catalogue"
+          },
+          "hasIcon": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OnlineFile": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "description",
+          "author",
+          "hasIcon",
+          "path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AddonId"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "hasIcon": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "description": "An addon in a .qnt file on a USB drive"
+      },
+      "Preferences": {
+        "type": "object",
+        "required": [
+          "deviceName",
+          "bands",
+          "mono",
+          "boost",
+          "autoUpdate"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60,
+            "description": "What phones see. null: none, addons use their own"
+          },
+          "bands": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "integer",
+              "minimum": -12,
+              "maximum": 12
+            },
+            "description": "Equaliser: dB around 60, 230, 910, 3600 and 14000 Hz"
+          },
+          "mono": {
+            "type": "boolean"
+          },
+          "boost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9,
+            "description": "Louder, in dB; a limiter keeps it from cracking"
+          },
+          "autoUpdate": {
+            "type": "boolean",
+            "description": "Update Quint and its own addons without asking"
+          }
+        }
+      }
+    }
+  }
+}
