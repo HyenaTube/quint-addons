@@ -18,5 +18,10 @@ $(BUILD)/store/gta6/addon.elf: $(shell find addons core -type f)
 $(BUILD)/store/%/addon.json: $(BUILD)/store/%/addon.elf tools/addons.json
 	cp addons/icons/$*.png $(@D)/icon.png
 	python3 -I -c 'import json,sys; json.dump(dict(json.load(open("tools/addons.json"))[sys.argv[1]], id=sys.argv[1], author="Quint"), open(sys.argv[2], "w"))' $* $@
+# Not in "all": it needs the video libraries first (addons/pip/build.sh).
+pip: $(BUILD)/store/pip/addon.json
+$(BUILD)/store/pip/addon.elf: $(shell find addons/pip addons/common core console -type f)
+	mkdir -p $(@D)
+	bash addons/pip/build.sh ps5 $@
 .SECONDARY:
-.PHONY: all
+.PHONY: all pip

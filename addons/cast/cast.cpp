@@ -6,6 +6,7 @@
 // This program listens on the home network (TCP 38612, UDP 1900; AirPlay: TCP 38614, UDP 38615 to 38617 and 5353), the core does not. It therefore
 //   answers only private addresses, plays only addresses inside the home network, never the console itself,
 //   and sends events only back to the device that asked for them.
+// Videos go to the addon Picture-in-Picture if that is there, see video.hpp.
 #include <arpa/inet.h>
 #include <netinet/tcp.h>
 #include <poll.h>
@@ -17,6 +18,7 @@
 #include "../common/addon.hpp"
 #include "../common/http.hpp"
 #include "../common/wav.hpp"
+#include "video.hpp"
 using namespace addon;
 
 static const char* const ID = "cast";
@@ -523,6 +525,35 @@ static const char* const FORMATS = "http-get:*:audio/mpeg:*,http-get:*:audio/mp3
 
 static std::string name() { std::lock_guard g(nameLock); return deviceName; }
 
+static cast::Videos& videos = *new cast::Videos(name);
+static const char* const VIDEO_FORMATS = ",http-get:*:video/mp4:*,http-get:*:video/x-matroska:*,http-get:*:video/webm:*,http-get:*:video/mpeg:*,http-get:*:video/mp2t:*,http-get:*:video/vnd.dlna.mpeg-tts:*,http-get:*:video/avi:*,http-get:*:video/x-msvideo:*,http-get:*:video/quicktime:*,http-get:*:video/x-flv:*,http-get:*:application/x-mpegURL:*,http-get:*:application/vnd.apple.mpegurl:*,http-get:*:video/*:*";
+static std::string formats() { return std::string(FORMATS) + (videos.there() ? VIDEO_FORMATS : ""); }
+
+// What phones are told: about the video, if the last thing they sent was one.
+static std::mutex videoLock;
+static std::string videoUri, videoMeta;
+static Renderer::View current() {
+    if (!videos.playing()) return renderer.view();
+    const auto s = videos.state();
+    std::lock_guard g(videoLock);
+    return {s.transport, videoUri, videoMeta, "", "", s.position, s.length, s.failed};
+}
+static int currentVolume() { return videos.playing() ? videos.state().volume : renderer.volume(); }
+// True when this belongs to the video addon; then a holds its answer.
+static bool passed(const std::string& action, const std::string& body, const std::string& peer, Reply& r) {
+    if (action == "SetAVTransportURI") {
+        const std::string uri = unescape(tag(body, "CurrentURI").text), meta = unescape(tag(body, "CurrentURIMetaData").text), how = attribute(tag(meta, "res").attributes, "protocolInfo");
+        const auto one = how.find(':'), two = one == std::string::npos ? one : how.find(':', one + 1);
+        if (!videos.there() || !cast::isVideo(uri, unescape(tag(meta, "class").text), two == std::string::npos ? "" : how.substr(two + 1))) { videos.stop(); return false; }
+        renderer.stop();
+        std::lock_guard g(videoLock);
+        videoUri = uri;
+        videoMeta = meta;
+    } else if (!videos.playing()) return false;
+    r = videos.pass(action, body, peer);
+    return r.status != 0;
+}
+
 static std::string description() {
     std::string s = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<root xmlns=\"urn:schemas-upnp-org:device-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion><device><deviceType>" + std::string(DEVICE) +
         "</deviceType><friendlyName>" + escape(name()) + "</friendlyName><manufacturer>Quint</manufacturer><modelName>Quint Cast</modelName><modelNumber>1</modelNumber><UDN>uuid:" + uuid + "</UDN>"
@@ -582,17 +613,18 @@ static int act(const std::string& service, const std::string& action, const std:
     const auto& known = services.at(service);
     if (std::none_of(known.begin(), known.end(), [&](const auto& a) { return a.first == action; })) return 401;
     if (service == "ConnectionManager") {
-        if (action == "GetProtocolInfo") out = {{"Source", ""}, {"Sink", FORMATS}};
+        if (action == "GetProtocolInfo") out = {{"Source", ""}, {"Sink", formats()}};
         else if (action == "GetCurrentConnectionIDs") out = {{"ConnectionIDs", "0"}};
         else out = {{"RcsID", "0"}, {"AVTransportID", "0"}, {"ProtocolInfo", ""}, {"PeerConnectionManager", ""}, {"PeerConnectionID", "-1"}, {"Direction", "Input"}, {"Status", "OK"}};
         return 0;
     }
     if (in("InstanceID") != "0") return 718;
     if (service == "RenderingControl") {
-        if (action == "GetVolume") out = {{"CurrentVolume", std::to_string(steps(renderer.volume()))}};
+        if (action == "GetVolume") out = {{"CurrentVolume", std::to_string(steps(currentVolume()))}};
         else if (action == "SetVolume") {
             const std::string v = in("DesiredVolume");
-            return v.empty() || v.size() > 3 || v.find_first_not_of("0123456789") != std::string::npos ? 402 : renderer.setVolume(std::atoi(v.c_str()) * stepSize);
+            const int to = v.empty() || v.size() > 3 || v.find_first_not_of("0123456789") != std::string::npos ? -1 : std::atoi(v.c_str()) * stepSize;
+            return to < 0 || to > 100 ? 402 : !videos.playing() ? renderer.setVolume(to) : videos.volume(to) ? 0 : 501;
         }
         else if (action == "GetMute") out = {{"CurrentMute", "0"}};
         else out = {{"CurrentPresetNameList", "FactoryDefaults"}};
@@ -609,7 +641,7 @@ static int act(const std::string& service, const std::string& action, const std:
         const std::string unit = in("Unit");
         return unit == "REL_TIME" || unit == "ABS_TIME" ? renderer.seek(readTime(in("Target"))) : 710;
     }
-    const auto v = renderer.view();
+    const auto v = current();
     const std::string length = v.length >= 0 ? writeTime(v.length) : "0:00:00", tracks = v.uri.empty() ? "0" : "1";
     if (action == "GetTransportInfo") out = {{"CurrentTransportState", v.state}, {"CurrentTransportStatus", v.failed ? "ERROR_OCCURRED" : "OK"}, {"CurrentSpeed", "1"}};
     else if (action == "GetPositionInfo") out = {{"Track", tracks}, {"TrackDuration", length}, {"TrackMetaData", v.meta}, {"TrackURI", v.uri}, {"RelTime", writeTime(v.position)}, {"AbsTime", writeTime(v.position)}, {"RelCount", "2147483647"}, {"AbsCount", "2147483647"}};
@@ -627,15 +659,15 @@ static std::mutex subscriptionLock;
 static std::map<std::string, Subscription> subscriptions;
 
 static std::string lastChange(const std::string& service) {
-    if (service == "ConnectionManager") return "<e:property><SourceProtocolInfo></SourceProtocolInfo></e:property><e:property><SinkProtocolInfo>" + escape(FORMATS) + "</SinkProtocolInfo></e:property><e:property><CurrentConnectionIDs>0</CurrentConnectionIDs></e:property>";
+    if (service == "ConnectionManager") return "<e:property><SourceProtocolInfo></SourceProtocolInfo></e:property><e:property><SinkProtocolInfo>" + escape(formats()) + "</SinkProtocolInfo></e:property><e:property><CurrentConnectionIDs>0</CurrentConnectionIDs></e:property>";
     std::string s = "<Event xmlns=\"urn:schemas-upnp-org:metadata-1-0/" + std::string(service == "AVTransport" ? "AVT" : "RCS") + "/\"><InstanceID val=\"0\">";
     if (service == "AVTransport") {
-        const auto v = renderer.view();
+        const auto v = current();
         const std::string length = v.length >= 0 ? writeTime(v.length) : "0:00:00";
         for (const auto& [k, x] : Values{{"TransportState", v.state}, {"TransportStatus", v.failed ? "ERROR_OCCURRED" : "OK"}, {"CurrentPlayMode", "NORMAL"}, {"NumberOfTracks", v.uri.empty() ? "0" : "1"}, {"CurrentTrack", v.uri.empty() ? "0" : "1"},
                 {"CurrentTrackDuration", length}, {"CurrentMediaDuration", length}, {"CurrentTrackURI", v.uri}, {"AVTransportURI", v.uri}, {"CurrentTrackMetaData", v.meta}, {"NextAVTransportURI", v.nextUri}, {"CurrentTransportActions", v.uri.empty() ? "" : "Play,Pause,Stop,Seek,Next,Previous"}})
             s += "<" + k + " val=\"" + escape(x) + "\"/>";
-    } else s += "<Volume channel=\"Master\" val=\"" + std::to_string(steps(renderer.volume())) + "\"/><Mute channel=\"Master\" val=\"0\"/>";
+    } else s += "<Volume channel=\"Master\" val=\"" + std::to_string(steps(currentVolume())) + "\"/><Mute channel=\"Master\" val=\"0\"/>";
     return "<e:property><LastChange>" + escape(s + "</InstanceID></Event>") + "</LastChange></e:property>";
 }
 
@@ -691,6 +723,13 @@ static Answer answer(const std::string& method, const std::string& path, const s
         const auto hash = call.find('#');
         if (hash == std::string::npos || call.find(":" + service + ":") == std::string::npos) { a.status = 400; return a; }
         const std::string action = call.substr(hash + 1, call.find('"', hash) - hash - 1);
+        if (Reply r; service == "AVTransport" && passed(action, body, peer, r)) {
+            if (action.rfind("Get", 0) != 0) std::printf("%s: %s, for the video: %d\n", peer.c_str(), clip(action, 40).c_str(), r.status);
+            a.status = r.status;
+            a.body = r.body;
+            a.head = "EXT:\r\n";
+            return a;
+        }
         Values values;
         const int code = act(service, action, body, values);
         const std::string open = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>", shut = "</s:Body></s:Envelope>";
@@ -903,10 +942,11 @@ static void ssdp(int s, int mdns) {
 
 // ---- the core ----
 
-static void serveCore(const std::function<bool()>& stop, const std::string& file) {
+// False: turned off.
+static bool serveCore(const std::function<bool()>& stop, const std::string& file) {
     const Json keys = readJson("keys.json");
     const Json *url = keys.find("url"), *key = keys.find("adminKey");
-    if (!url || !key) return;
+    if (!url || !key) return true;
     Api api;
     api.port = std::uint16_t(std::atoi(url->string().c_str() + url->string().rfind(':') + 1));
     api.token = key->string();
@@ -915,9 +955,10 @@ static void serveCore(const std::function<bool()>& stop, const std::string& file
     Json::parse(R"({"version":"1","capabilities":["transport","queue.read","audio.url"]})", manifest, error);
     manifest.set("id", ID);
     manifest.set("name", "Cast");
-    if (api.call("POST", "/v1/addons", manifest, out) != 201) return;
+    if (api.call("POST", "/v1/addons", manifest, out) != 201) return true;
+    const Api admin = api;
     api.token = out.find("token")->string();
-    if (api.call("GET", "/v1/state", Json(), out) != 200) return;
+    if (api.call("GET", "/v1/state", Json(), out) != 200) return true;
     std::uint64_t since = std::uint64_t(out.find("seq")->number());
     // The name set in Quint. An older Quint has none; then it is a setting here.
     bool shared = false;
@@ -940,14 +981,14 @@ static void serveCore(const std::function<bool()>& stop, const std::string& file
         form.set("fields", std::move(fields));
         return api.call("PUT", "/v1/settings", form, none) == 204;
     };
-    if (!publish()) return;
+    if (!publish()) return true;
     renderer.connected(api);
     std::puts("ready");
     std::string told;
-    int toldVolume = renderer.volume();
+    int toldVolume = currentVolume();
     while (!stop()) {
         const int status = api.call("GET", "/v1/events/poll?since=" + std::to_string(since) + "&timeoutMs=500", Json(), out);
-        if (status != 200) { std::printf("lost the core, status %d\n", status); return; }
+        if (status != 200) { std::printf("lost the core, status %d\n", status); return true; }
         since = std::uint64_t(out.find("lastSeq")->number());
         for (const auto& e : out.find("events")->items()) {
             const std::string type = e.find("type")->string();
@@ -958,7 +999,8 @@ static void serveCore(const std::function<bool()>& stop, const std::string& file
             }
             if (type == "stateChanged") for (const auto& part : e.find("changed")->items()) {
                 if (part.string() == "audio") renderer.hear();
-                if (part.string() == "preferences") { rename(); if (!publish()) return; }
+                if (part.string() == "addons" && turnedOff(admin, ID)) { renderer.stop(); api.call("DELETE", "/v1/addons/" + std::string(ID), Json(), out); return false; }
+                if (part.string() == "preferences") { rename(); if (!publish()) return true; }
             }
             if (type != "command") continue;
             const Json& c = *e.find("command");
@@ -972,7 +1014,7 @@ static void serveCore(const std::function<bool()>& stop, const std::string& file
                     j.set("name", name());
                     j.set("uuid", uuid);
                     problem = save(file, j) ? "Saved. Search again on your phone." : "The name could not be saved";
-                    if (!publish()) return;
+                    if (!publish()) return true;
                 } else problem = "Type a name first";
             } else problem = renderer.button(c);
             const bool good = problem.empty() || problem.rfind("Saved", 0) == 0;
@@ -982,12 +1024,13 @@ static void serveCore(const std::function<bool()>& stop, const std::string& file
             api.call("POST", "/v1/commands/" + e.find("id")->string() + "/result", result, none);
         }
         renderer.tick();
-        const auto v = renderer.view();
+        const auto v = current();
         const std::string now = v.state + "|" + v.uri + "|" + v.nextUri + "|" + std::to_string(v.length);
         if (now != told) { told = now; std::thread(tell, "AVTransport", "").detach(); }
-        if (const int v2 = renderer.volume(); v2 != toldVolume) { toldVolume = v2; std::thread(tell, "RenderingControl", "").detach(); }
+        if (const int v2 = currentVolume(); v2 != toldVolume) { toldVolume = v2; std::thread(tell, "RenderingControl", "").detach(); }
     }
     api.call("DELETE", "/v1/addons/" + std::string(ID), Json(), out);
+    return true;
 }
 
 int main(int argc, char** argv) {
@@ -1019,8 +1062,9 @@ int main(int argc, char** argv) {
     for (std::size_t i = 0; i < 6; ++i) id[i] = std::uint8_t(std::strtoul(uuid.substr(uuid.size() - 12 + i * 2, 2).c_str(), nullptr, 16));
     if (quint_air_start(name().c_str(), id, std::uint16_t(port + 2), mdns)) std::printf("AirPlay on port %u\n", unsigned(port + 2));
     if (search >= 0) std::thread(ssdp, search, mdns).detach();
+    std::thread([] { videos.run(); }).detach();
     const auto stop = [&] { return installed.gone(); };
-    while (!stop()) { serveCore(stop, file); if (!stop()) nap(1000); }
+    while (!stop() && serveCore(stop, file)) if (!stop()) nap(1000);
     if (search >= 0) announce(search, false);
     quint_air_bye();
     std::puts("stopped");

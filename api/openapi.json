@@ -3221,7 +3221,8 @@
               "toggle",
               "choice",
               "button",
-              "info"
+              "info",
+              "page"
             ]
           },
           "label": {
@@ -3237,7 +3238,8 @@
             "type": [
               "string",
               "boolean"
-            ]
+            ],
+            "description": "For `page` the address of a page that the addon serves on the console itself, `http://127.0.0.1:<port>/...`. It is shown inside the settings and can send `{\"height\": <pixels>}` to its parent with postMessage. Cores up to 0.5.1 do not know `page` and refuse the form."
           },
           "options": {
             "type": "array",

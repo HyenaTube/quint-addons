@@ -421,6 +421,15 @@ inline bool save(const std::string& path, const Json& j) {
     return false;
 }
 
+// Whether the user turned this addon off. One that phones can find ends then, and the core starts it again when it is
+// turned on.
+inline bool turnedOff(const Api& admin, const std::string& id) {
+    Json l;
+    if (admin.call("GET", "/v1/addons", Json(), l) == 200)
+        for (const auto& a : l.find("addons")->items()) if (text(a, "id") == id) return !a.find("enabled")->boolean();
+    return false;
+}
+
 inline Json field(const char* key, const char* type, const std::string& label, const std::string& help = "") {
     Json j = Json::object();
     j.set("key", key);

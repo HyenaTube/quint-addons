@@ -13,8 +13,15 @@ Code copied or adapted from other projects is listed here.
 | core/third_party/dr_mp3.h | third_party/dr_mp3.h | github.com/mackron/dr_libs, through radio305-ps5 | v0.7.5 | public domain or MIT-0 |
 | addons/gta6/radio305/third_party/stb_image.h | third_party/stb_image.h | github.com/nothings/stb, through radio305-ps5 | as there | public domain or MIT |
 | addons/cast/opus/ (Opus decoder; changed, see its README.md) | crates.io opus-decoder | github.com/TadeuszWolfGang/Rusopus, a port of libopus (LICENSE.libopus) | 0.1.1 | MIT or Apache-2.0, libopus: BSD-3-Clause |
+| console/inject/remote.h, shellui_coord.h | same names in payload/ | github.com/Maksio2019/ps5-spotify-card (parts from ps5-discord-ng) | 3f86779 | MIT |
+| addons/pip/src/tilemap.inc | SDL, through ps5-airplay | github.com/libsdl-org/SDL (Sam Lantinga) | as there | zlib (text in the file) |
+| addons/pip/src/sce.h | same declarations | github.com/rodri0x/ps5-airplay | c4a250a | GPL-3.0 |
 
-The MIT license text of librespot is in addons/spotify/vendor, that of Shairport Sync in addons/cast/LICENSE.shairport-sync.
+The addon Picture-in-Picture also contains these libraries, each under its own license: FFmpeg, x264, LAME, Opus, dav1d (Copyright (c) VideoLAN
+and dav1d authors, BSD-2-Clause), libass, FreeType, HarfBuzz, FriBidi, Fontconfig, Expat, libpng, OpenSSL, libxml2, zlib, bzip2, XZ Utils, Zstandard,
+GNU libiconv and LLVM libc++, and the font DejaVu Sans.
+
+The MIT license texts for console/inject are beside the files there, that of librespot is in addons/spotify/vendor, that of Shairport Sync in addons/cast/LICENSE.shairport-sync.
 
 The Spotify, YT Music, Radio, Cast and GTA VI Radio addons and the online store contain Rust packages from crates.io; addons/rust/CRATES.txt names each with its license
 and source. Quint is not made by or connected to Spotify, Google, Apple or Rockstar Games.

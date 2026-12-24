@@ -6,8 +6,9 @@ The store of **Quint**, which adds music sources to the music card of a jailbrok
 
 | | Addon | What it does | File |
 |:-:|---|---|---|
-| <img src="icons/cast.png" width="48" alt=""> | **Cast** 1.9 | Use this PS5 as a speaker: AirPlay from an iPhone, iPad or Mac, or play from apps on Android and PC that can cast to DLNA. Opens the PS5 to your home network for that. | [cast.qnt](https://github.com/HyenaTube/quint-addons/releases/download/cast-1.9/cast.qnt) |
+| <img src="icons/cast.png" width="48" alt=""> | **Cast** 1.10 | Use this PS5 as a speaker: AirPlay from an iPhone, iPad or Mac, or play from apps on Android and PC that can cast to DLNA. Opens the PS5 to your home network for that. | [cast.qnt](https://github.com/HyenaTube/quint-addons/releases/download/cast-1.10/cast.qnt) |
 | <img src="icons/gta6.png" width="48" alt=""> | **GTA VI Radio** 1.4 | Quint as a station on the radio wheel of GTA VI, playing whatever your other addons play. While the game runs, music plays only there. For game version 01.002.001. Changes the running game, not its files. | [gta6.qnt](https://github.com/HyenaTube/quint-addons/releases/download/gta6-1.4/gta6.qnt) |
+| <img src="icons/pip.png" width="48" alt=""> | **Picture-in-Picture** 1.0 | Cast video from your phone into a small window over the running game: DLNA and Google Cast, with subtitles. Opens the PS5 to your home network for that. | [pip.qnt](https://github.com/HyenaTube/quint-addons/releases/download/pip-1.0/pip.qnt) |
 | <img src="icons/radio.png" width="48" alt=""> | **Radio** 1.1 | Thousands of radio stations from all over the world, by country and genre. No account. Find stations and keep favourites in its settings. | [radio.qnt](https://github.com/HyenaTube/quint-addons/releases/download/radio-1.1/radio.qnt) |
 | <img src="icons/spotify.png" width="48" alt=""> | **Spotify** 1.2 | Your Spotify playlists, liked songs and queue, and the PS5 as a device in the Spotify app. Needs Premium. Open its settings to log in with a code. Not an official app. | [spotify.qnt](https://github.com/HyenaTube/quint-addons/releases/download/spotify-1.2/spotify.qnt) |
 | <img src="icons/subsonic.png" width="48" alt=""> | **Network Music** 1.1 | Your own music from a Subsonic server such as Navidrome. Open its settings to log in. | [subsonic.qnt](https://github.com/HyenaTube/quint-addons/releases/download/subsonic-1.1/subsonic.qnt) |
@@ -17,8 +18,9 @@ The store of **Quint**, which adds music sources to the music card of a jailbrok
 
 Open the Quint tile on the PS5, go to **Store** and press **Install**. Or put a `.qnt` file on a USB drive, not into a folder, plug it in and press **Look now** in the Store.
 
-- Tested on one PS5 with firmware 13.60. Not everything has been tried with a real account or device yet: playing with Spotify Premium, AirPlay from an iPhone, and Network Music on the console.
+- Tested on one PS5 with firmware 13.60. Not everything has been tried with a real account or device yet: playing with Spotify Premium, AirPlay from an iPhone, Network Music on the console, and dragging the Picture-in-Picture window with a controller.
 - The Spotify and YT Music addons are not official apps and may break the services' terms. An account could be blocked; a second one is safer.
+- Picture-in-Picture shows video over a game or app, not on the home screen. Cast and Picture-in-Picture show as one PS5 in DLNA apps, and each works alone. Dragging the window needs a Quint newer than 0.5.1; before that, its place and size are ordinary settings.
 - An addon is a program that can do everything on the console. Only install addons of people you trust.
 
 ## Make your own
@@ -32,6 +34,7 @@ On Ubuntu, or Ubuntu in WSL, with clang 18, make, Python 3, the [PS5 payload SDK
 ```bash
 make                                          # build/store/ID/ for every addon
 node tools/qnt.mjs store build/store out      # the .qnt files and a catalogue; needs Node 24
+make pip                                      # Picture-in-Picture, after its libraries: see addons/pip/build.sh
 ```
 
 The source of each released file is this repository at the release's tag.

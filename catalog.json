@@ -4,12 +4,12 @@
     {
       "id": "cast",
       "name": "Cast",
-      "version": "1.9",
+      "version": "1.10",
       "description": "Use this PS5 as a speaker: AirPlay from an iPhone, iPad or Mac, or play from apps on Android and PC that can cast to DLNA. Opens the PS5 to your home network for that.",
       "author": "Quint",
-      "url": "https://github.com/HyenaTube/quint-addons/releases/download/cast-1.9/cast.qnt",
-      "sha256": "639807d06062f1d2d345a6fe7ae38d995f72245e783eb2a3d33d3fcc68448d75",
-      "size": 1900907,
+      "url": "https://github.com/HyenaTube/quint-addons/releases/download/cast-1.10/cast.qnt",
+      "sha256": "587a292b807d1fe2a25b872d673a895d32034adbf85b64c98acbffd6c35bf69f",
+      "size": 1909225,
       "icon": {
         "url": "icons/cast.png",
         "sha256": "43b2aff5b9bf3b1d27941da8052f06a11488368503390cf350066b11c349392e",
@@ -29,6 +29,21 @@
         "url": "icons/gta6.png",
         "sha256": "9f2e13343e97423e524df56141695e11e687ce5a66d442669833643cf89d5e0c",
         "size": 17109
+      }
+    },
+    {
+      "id": "pip",
+      "name": "Picture-in-Picture",
+      "version": "1.0",
+      "description": "Cast video from your phone into a small window over the running game: DLNA and Google Cast, with subtitles. Opens the PS5 to your home network for that.",
+      "author": "Quint",
+      "url": "https://github.com/HyenaTube/quint-addons/releases/download/pip-1.0/pip.qnt",
+      "sha256": "4063d86bdf0da0497f03c2369909692b128fa613f0613616b84f7a05acf54b3b",
+      "size": 16531004,
+      "icon": {
+        "url": "icons/pip.png",
+        "sha256": "43b0a490437071881ab612a35a1d27b8902ff27e48b88a064acf1b268a543b4e",
+        "size": 5450
       }
     },
     {

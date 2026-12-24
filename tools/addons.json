@@ -6,7 +6,7 @@
   },
   "cast": {
     "name": "Cast",
-    "version": "1.9",
+    "version": "1.10",
     "description": "Use this PS5 as a speaker: AirPlay from an iPhone, iPad or Mac, or play from apps on Android and PC that can cast to DLNA. Opens the PS5 to your home network for that."
   },
   "spotify": {
@@ -28,5 +28,10 @@
     "name": "GTA VI Radio",
     "version": "1.4",
     "description": "Quint as a station on the radio wheel of GTA VI, playing whatever your other addons play. While the game runs, music plays only there. For game version 01.002.001. Changes the running game, not its files."
+  },
+  "pip": {
+    "name": "Picture-in-Picture",
+    "version": "1.0",
+    "description": "Cast video from your phone into a small window over the running game: DLNA and Google Cast, with subtitles. Opens the PS5 to your home network for that."
   }
 }

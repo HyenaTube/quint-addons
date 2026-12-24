@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101318">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="PS5 PiP">
+<title>PS5 PiP</title>
+<style>
+:root{color-scheme:dark;--bg:#101318;--box:#1a1f27;--line:#2b323d;--text:#eef1f5;--dim:#98a2b0;--on:#5aa7ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:20px 16px 48px;display:grid;gap:16px}
+h1{font-size:20px;margin:0}
+section{background:var(--box);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+label{color:var(--dim);font-size:14px;display:grid;gap:6px}
+label>span{display:flex;justify-content:space-between}
+input[type=url],input[type=text],select{width:100%;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+input[type=range]{width:100%;accent-color:var(--on);margin:4px 0}
+button{padding:12px;border-radius:10px;border:1px solid var(--line);background:#232a34;color:var(--text);font:inherit;cursor:pointer;min-height:46px}
+button.main{background:var(--on);border-color:var(--on);color:#06121f;font-weight:600}
+button[aria-pressed=true]{border-color:var(--on);color:var(--on)}
+:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.times{display:flex;justify-content:space-between;color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+#title{font-weight:600;overflow-wrap:anywhere}
+#state,small{color:var(--dim);font-size:14px}
+#problem{color:#ffb4a6;overflow-wrap:anywhere}
+#problem:empty{display:none}
+#tv{position:relative;aspect-ratio:16/9;border-radius:10px;background:var(--bg);border:1px solid var(--line);overflow:hidden;touch-action:none}
+#win{position:absolute;background:var(--on);border-radius:5px;cursor:grab;touch-action:none}
+#grip{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 60%,#06121f 60%);border-radius:0 0 5px 0}
+/* Inside the settings of Quint, on the TV. */
+.in{--bg:#12151a;font-size:22px}
+.in main{max-width:none;padding:0;gap:28px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
+.in h1{display:none}
+.in section{gap:18px;padding:24px}
+.in #window{grid-column:1;grid-row:1/span 2}
+.in label,.in small,.in .times,.in #state{font-size:20px}
+.in button{min-height:58px}
+.in input[type=range]{height:32px}
+.in #grip{width:44px;height:44px}
+@media(max-width:900px){.in main{grid-template-columns:minmax(0,1fr)}.in #window{grid-row:auto}}
+</style>
+<main>
+<h1>PS5 Picture-in-Picture</h1>
+<section>
+  <form id="cast" style="display:grid;gap:10px">
+    <label>Video address<input type="url" id="url" placeholder="https://…" required autocomplete="off"></label>
+    <label>Subtitles address (optional)<input type="url" id="subs" autocomplete="off"></label>
+    <button class="main">Play on the PS5</button>
+  </form>
+</section>
+<section>
+  <div id="title">Nothing is playing</div>
+  <div id="state"></div>
+  <div id="problem" role="alert"></div>
+  <input type="range" id="pos" min="0" max="1" step="1" value="0" aria-label="Position">
+  <div class="times"><span id="now">0:00</span><span id="len">0:00</span></div>
+  <div class="row">
+    <button data-by="-10">−10 s</button><button id="toggle" class="main">Pause</button><button data-by="30">+30 s</button><button id="stop">Stop</button>
+  </div>
+  <label><span>Volume <b id="vol_t"></b></span><input type="range" id="vol" min="0" max="100"></label>
+  <label id="aud_l" hidden>Sound<select id="aud"></select></label>
+  <label id="sub_l" hidden>Subtitles<select id="sub"></select></label>
+  <label><span>Subtitle size <b id="ss_t"></b></span><input type="range" id="ss" min="50" max="250" step="10"></label>
+  <label><span>Subtitle delay <b id="sd_t"></b></span><input type="range" id="sd" min="-10000" max="10000" step="100"></label>
+</section>
+<section id="window">
+  <div id="tv" aria-hidden="true"><div id="win"><i id="grip"></i></div></div>
+  <small>Drag the window to move it, and its dark corner to resize it.</small>
+  <div class="row" id="corners">
+    <button data-c="top-left" aria-label="Top left">↖</button><button data-c="top-right" aria-label="Top right">↗</button><button data-c="centre" aria-label="Centre">•</button><button data-c="bottom-left" aria-label="Bottom left">↙</button><button data-c="bottom-right" aria-label="Bottom right">↘</button>
+  </div>
+  <label><span>Size <b id="size_t"></b></span><input type="range" id="size" min="15" max="100"></label>
+  <label><span>Opacity <b id="op_t"></b></span><input type="range" id="op" min="20" max="100"></label>
+  <label><span>Picture delay <b id="sync_t"></b></span><input type="range" id="sync" min="-500" max="500" step="10"></label>
+  <small>Change the delay only if your TV or headset is late: to the right shows the picture later.</small>
+</section>
+</main>
+<script>
+const $ = i => document.getElementById(i), held = {};
+let last = {};
+const time = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+async function call(what, body) {
+  try {
+    const r = await fetch("/api/" + what, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+    const j = await r.json();
+    if (j.ok) show(j); else $("problem").textContent = j.error;
+  } catch { $("state").textContent = "The PS5 does not answer"; }
+}
+function put(id, v) { if (!held[id]) $(id).value = v; }
+function list(id, kind, s) {
+  const t = s.tracks.filter(x => x.kind === kind), e = $(id), key = JSON.stringify(t);
+  $(id + "_l").hidden = kind === "audio" ? t.length < 2 : !t.length;
+  if (e.dataset.key === key) return;
+  e.dataset.key = key;
+  e.replaceChildren(...(kind === "audio" ? [] : [new Option("Off", -1)]), ...t.map(x => new Option(x.name, x.id, false, x.on)));
+}
+function show(s) {
+  last = s;
+  $("title").textContent = s.title || (s.url ? s.url.split("?")[0] : "Nothing is playing");
+  $("state").textContent = s.state === "idle" ? "Ready" : [s.state[0].toUpperCase() + s.state.slice(1), s.video, s.audio].filter(Boolean).join(" · ");
+  $("problem").textContent = s.problem;
+  $("pos").max = Math.max(1, s.duration); $("pos").disabled = !s.duration; put("pos", s.position);
+  $("now").textContent = time(held.pos ? $("pos").value : s.position); $("len").textContent = s.duration ? time(s.duration) : "Live";
+  $("toggle").textContent = s.state === "paused" ? "Play" : "Pause";
+  put("vol", s.volume); put("size", s.size); put("op", s.opacity); put("sync", s.sync); put("ss", s.subs_size); put("sd", s.subs_delay); if (!grab) box(s.x, s.y, s.size);
+  labels();
+  for (const b of $("corners").children) b.setAttribute("aria-pressed", b.dataset.c === s.corner);
+  list("aud", "audio", s); list("sub", "subtitles", s);
+}
+function labels() { $("vol_t").textContent = $("vol").value + " %"; $("size_t").textContent = $("size").value + " %"; $("op_t").textContent = $("op").value + " %"; $("sync_t").textContent = $("sync").value + " ms"; $("ss_t").textContent = $("ss").value + " %"; $("sd_t").textContent = ($("sd").value / 1000).toFixed(1) + " s"; }
+// The little screen: the window keeps a margin of 48 of 1920 points, x and y are % of the free room.
+const mx = 2.5, my = 48 / 10.8; let grab = null, sending = 0, queued = null;
+const at = {};
+function box(x, y, size) {
+  Object.assign(at, { x, y, size });
+  if (!grab) { const g = $("grip").style, r = x > 50, b = y > 50; g.left = r ? 0 : "auto"; g.right = r ? "auto" : 0; g.top = b ? 0 : "auto"; g.bottom = b ? "auto" : 0; g.transform = `scale(${r ? -1 : 1},${b ? -1 : 1})`; }
+  const h = Math.min(100, size * (last.window && last.window[0] ? last.window[1] / last.window[0] * 16 / 9 : 1)), full = size >= 100, w = $("win").style;
+  at.w = size; at.h = h;
+  w.width = size + "%"; w.height = h + "%";
+  w.left = (full ? 0 : mx + (100 - 2 * mx - size) * x / 100) + "%"; w.top = (full ? (100 - h) / 2 : my + (100 - 2 * my - h) * y / 100) + "%";
+}
+async function place(p) {            // one at a time, always ending with the newest
+  if (sending) { queued = p; return; }
+  sending = 1; await call("place", p); sending = 0;
+  if (queued) { const q = queued; queued = null; place(q); }
+}
+$("win").onpointerdown = e => { $("win").setPointerCapture(e.pointerId); grab = { resize: e.target.id === "grip", px: e.clientX, py: e.clientY, ...at }; e.preventDefault(); };
+$("win").onpointermove = e => {
+  if (!grab) return;
+  const r = $("tv").getBoundingClientRect(), dx = (e.clientX - grab.px) / r.width * 100, dy = (e.clientY - grab.py) / r.height * 100, lim = (v, a, b) => Math.round(Math.min(b, Math.max(a, v)));
+  if (grab.resize) {
+    // the corner opposite the handle stays where it is
+    const k = grab.h / grab.w, sx = grab.x > 50 ? -1 : 1, sy = grab.y > 50 ? -1 : 1, left = (100 - 2 * mx - grab.w) * grab.x / 100, top = (100 - 2 * my - grab.h) * grab.y / 100;
+    const roomx = sx > 0 ? 100 - 2 * mx - left : left + grab.w, roomy = sy > 0 ? 100 - 2 * my - top : top + grab.h;
+    const size = lim(grab.w + Math.max(sx * dx, sy * dy / k), 15, Math.min(roomx, roomy / k)), rx = 100 - 2 * mx - size, ry = 100 - 2 * my - size * k;
+    const l = sx > 0 ? left : left + grab.w - size, t = sy > 0 ? top : top + grab.h - size * k;
+    box(rx > 0.5 ? lim(l / rx * 100, 0, 100) : grab.x, ry > 0.5 ? lim(t / ry * 100, 0, 100) : grab.y, size);
+  } else {
+    const rx = 100 - 2 * mx - grab.w, ry = 100 - 2 * my - grab.h, snap = v => v < 6 ? 0 : v > 94 ? 100 : v;
+    box(rx > 0.5 ? snap(lim(grab.x + dx / rx * 100, 0, 100)) : at.x, ry > 0.5 ? snap(lim(grab.y + dy / ry * 100, 0, 100)) : at.y, grab.size);
+  }
+  place({ x: at.x, y: at.y, size: at.size });
+};
+$("win").onpointerup = $("win").onpointercancel = () => { grab = null; box(at.x, at.y, at.size); };
+function slider(id, send) {
+  const e = $(id);
+  e.addEventListener("input", () => { held[id] = 1; labels(); if (id === "pos") $("now").textContent = time(e.value); });
+  e.addEventListener("change", async () => { await send(+e.value); held[id] = 0; });
+}
+slider("pos", v => call("seek", { to: v })); slider("vol", v => call("volume", { value: v })); slider("size", v => call("place", { size: v }));
+slider("ss", v => call("subs", { size: v })); slider("sd", v => call("subs", { delay: v }));
+slider("op", v => call("place", { opacity: v })); slider("sync", v => call("sync", { ms: v }));
+$("cast").onsubmit = e => { e.preventDefault(); call("cast", { url: $("url").value, subs: $("subs").value }); };
+$("toggle").onclick = () => call(last.state === "paused" ? "resume" : "pause", {});
+$("stop").onclick = () => call("stop", {});
+document.querySelectorAll("[data-by]").forEach(b => b.onclick = () => call("seek", { by: +b.dataset.by }));
+$("corners").onclick = e => e.target.dataset.c && call("place", { corner: e.target.dataset.c });
+$("aud").onchange = e => call("track", { kind: "audio", id: +e.target.value });
+$("sub").onchange = e => call("track", { kind: "subtitles", id: +e.target.value });
+const from = new URLSearchParams(location.search).get("url"); if (from) $("url").value = from;
+if (parent !== window) {
+  document.body.className = "in";
+  new ResizeObserver(() => parent.postMessage({ height: document.querySelector("main").getBoundingClientRect().height + 8 }, "*")).observe(document.querySelector("main"));
+}
+call("status"); setInterval(() => document.hidden || call("status"), 1000);
+</script>
+</html>
